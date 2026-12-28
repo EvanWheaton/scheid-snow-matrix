@@ -54,11 +54,11 @@ Particle particles[MAX_PARTICLES];
 // Target word: "SCHEID" (6 letters, centered across 64x32)
 const char* WORD = "SCHEID";
 const int NUM_LETTERS = 6;
-// With textSize 1 (each char is 5px wide + 1px gap = 6px), 6*6 = 36px wide.
-// To make it big & bold across 64x32, we use a custom 8x12-ish scaled placement (textSize 1.5 simulated via 2x? No, 6*12=72 > 64).
-// So we use textSize(1) spaced nicely at 10px pitch with crisp outlines, OR custom 2-pass bold rendering!
 const int LETTER_X[NUM_LETTERS] = { 4, 14, 24, 34, 44, 54 };
 const int LETTER_Y = 12;
+
+// Style switch: 0 = Polished Gold Bar, 1 = Neon Green
+const int LETTER_STYLE = 0;
 
 enum State {
   TRACER_IN,
@@ -81,6 +81,9 @@ float tracerVX = 0, tracerVY = 0;
 int flashFrames = 0;
 float ringX = 0, ringY = 0, ringRadius = 0;
 bool ringActive = false;
+
+// Sweeping metallic sheen position
+float sheenPos = -12.0f;
 
 unsigned long stateTimer = 0;
 
@@ -239,6 +242,14 @@ void loop() {
   }
 
   // --- DRAW LOCKED LETTERS ("SCHEID") ---
+  // Advance the sweeping metallic sheen when the whole word is locked in
+  if (state == HOLD_WORD) {
+    sheenPos += 1.6f;
+    if (sheenPos > 80.0f) sheenPos = -12.0f;
+  } else {
+    sheenPos = -12.0f;
+  }
+
   dma_display->setTextSize(1);
   for (int i = 0; i < NUM_LETTERS; i++) {
     if (letterVisible[i]) {
@@ -248,19 +259,55 @@ void loop() {
       int x = LETTER_X[i];
       int y = LETTER_Y + letterRecoilY[i];
 
-      // Subtle bold double-draw: dark amber shadow + crisp white/gold face
-      dma_display->setCursor(x + 1, y + 1);
-      dma_display->setTextColor(dma_display->color565(180, 40, 0));
-      dma_display->print(WORD[i]);
-
-      dma_display->setCursor(x, y);
-      // Flash pure white when newly hit, then crisp cool steel-white
       if (i == currentLetter - 1 && flashFrames > 0) {
+        // Pure white-hot flash on the exact impact frame
+        dma_display->setCursor(x, y);
         dma_display->setTextColor(dma_display->color565(255, 255, 255));
-      } else {
-        dma_display->setTextColor(dma_display->color565(255, 225, 160));
+        dma_display->print(WORD[i]);
+      } 
+      else if (LETTER_STYLE == 0) {
+        // === POLISHED GOLD BAR ===
+        // 1. Deep bronze-brown 1px drop shadow for 3D ingot depth
+        dma_display->setCursor(x + 1, y + 1);
+        dma_display->setTextColor(dma_display->color565(90, 45, 0));
+        dma_display->print(WORD[i]);
+
+        // 2. Main gold bar face (rich warm gold)
+        //    Brightens to crisp cream-white when the sweeping sheen passes over it
+        float distFromSheen = fabs((float)(x + 2) - sheenPos);
+        uint16_t faceColor;
+        if (state == HOLD_WORD && distFromSheen < 5.0f) {
+          // Bright specular gleam like light catching a gold bar
+          faceColor = dma_display->color565(255, 250, 200);
+        } else if (state == HOLD_WORD && distFromSheen < 10.0f) {
+          // Soft warm highlight halo
+          faceColor = dma_display->color565(255, 220, 75);
+        } else {
+          // Base polished gold
+          faceColor = dma_display->color565(245, 175, 20);
+        }
+
+        dma_display->setCursor(x, y);
+        dma_display->setTextColor(faceColor);
+        dma_display->print(WORD[i]);
+      } 
+      else {
+        // === NEON GREEN ===
+        // 1. Deep emerald-green glow/shadow
+        dma_display->setCursor(x + 1, y + 1);
+        dma_display->setTextColor(dma_display->color565(0, 75, 25));
+        dma_display->print(WORD[i]);
+
+        // 2. Electric neon green face (pulses bright mint-white on sheen pass)
+        float distFromSheen = fabs((float)(x + 2) - sheenPos);
+        uint16_t faceColor = (state == HOLD_WORD && distFromSheen < 6.0f)
+          ? dma_display->color565(180, 255, 200)   // laser-bright mint highlight
+          : dma_display->color565(30, 255, 45);    // vivid neon green
+
+        dma_display->setCursor(x, y);
+        dma_display->setTextColor(faceColor);
+        dma_display->print(WORD[i]);
       }
-      dma_display->print(WORD[i]);
     }
   }
 
