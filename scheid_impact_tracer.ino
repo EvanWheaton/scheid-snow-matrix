@@ -2,7 +2,7 @@
 #include <FastLED.h>
 
 // ==========================================
-// 1. HUB75 64x32 P2.5 PANEL (WAVESHARE S3)
+// HUB75 64x32 P2.5 - Waveshare ESP32-S3-N32R16
 // ==========================================
 #define R1_PIN 4
 #define G1_PIN 5
@@ -14,7 +14,7 @@
 #define B_PIN  8
 #define C_PIN  3
 #define D_PIN  42
-#define E_PIN  -1   // 64x32 = 1/16 scan
+#define E_PIN  -1
 #define LAT_PIN 40
 #define OE_PIN  2
 #define CLK_PIN 41
@@ -25,36 +25,25 @@
 
 MatrixPanel_I2S_DMA *dma_display = nullptr;
 
-// ==========================================
-// 2. FASTLED WS2812B (OPTIONAL / SYNCED)
-// ==========================================
+// Optional FastLED
 #define STRIP_PIN   45
 #define MATRIX_PIN  46
-
 #define NUM_STRIP   300
 #define NUM_CHAIN2  384
 
 CRGB stripLeds[NUM_STRIP];
 CRGB matrixChain[NUM_CHAIN2];
 
-// ==========================================
-// 3. PARTICLE & IMPACT ENGINE
-// ==========================================
+// Particle systems
 struct Particle {
-  float x, y;
-  float vx, vy;
-  float life;
-  float decay;
+  float x, y, vx, vy, life, decay;
   bool active;
 };
-
 const int MAX_PARTICLES = 180;
 Particle particles[MAX_PARTICLES];
 
-// ---------- Animated Background ----------
 struct RainDrop {
-  float x, y;
-  float speed;
+  float x, y, speed;
   uint8_t len;
   bool active;
 };
@@ -62,41 +51,36 @@ struct RainDrop {
 RainDrop rain[MAX_RAIN];
 
 struct Ember {
-  float x, y;
-  float vx, vy;
-  float life;
+  float x, y, vx, vy, life;
   bool active;
 };
 #define MAX_EMBERS 25
 Ember embers[MAX_EMBERS];
 
-int lightningTimer = 120;
+// Lightning
+int lightningTimer = 180;
 int flashIntensity = 0;
 int flashPhase = 0;   // 0=idle, 1=main, 2=afterglow
 
-// Target word
+// Word
 const char* WORD = "SCHEID";
 const int NUM_LETTERS = 6;
-const int LETTER_X[NUM_LETTERS] = { 4, 14, 24, 34, 44, 54 };
+const int LETTER_X[NUM_LETTERS] = {4, 14, 24, 34, 44, 54};
 const int LETTER_Y = 12;
 
-// Style: 0 = Polished Gold, 1 = Neon Green
+// 0 = Polished Gold, 1 = Neon Green
 const int LETTER_STYLE = 0;
 
-enum State { TRACER_IN, LETTER_LOCKED, HOLD_WORD, RESET_WAIT };
+enum State { TRACER_IN, LETTER_LOCKED, HOLD_WORD };
 State state = TRACER_IN;
 int currentLetter = 0;
 bool letterVisible[NUM_LETTERS] = {false};
 int letterRecoilY[NUM_LETTERS] = {0};
 
-float tracerX = 0, tracerY = 0;
-float tracerTargetX = 0, tracerTargetY = 0;
-float tracerVX = 0, tracerVY = 0;
-
+float tracerX, tracerY, tracerTargetX, tracerTargetY, tracerVX, tracerVY;
 int flashFrames = 0;
-float ringX = 0, ringY = 0, ringRadius = 0;
+float ringX, ringY, ringRadius;
 bool ringActive = false;
-
 float sheenPos = -12.0f;
 unsigned long stateTimer = 0;
 
@@ -123,7 +107,7 @@ void spawnRain() {
     if (!rain[i].active) {
       rain[i].x = random(0, PANEL_RES_X);
       rain[i].y = -random(0, 8);
-      rain[i].speed = 0.4f + random(0, 40) / 100.0f;
+      rain[i].speed = 0.45f + random(0, 40) / 100.0f;
       rain[i].len = random(2, 5);
       rain[i].active = true;
       return;
@@ -137,8 +121,8 @@ void spawnEmber() {
       embers[i].x = random(0, PANEL_RES_X);
       embers[i].y = PANEL_RES_Y + random(0, 4);
       embers[i].vx = (random(-15, 16)) / 40.0f;
-      embers[i].vy = -0.15f - random(0, 25) / 100.0f;
-      embers[i].life = 0.6f + random(0, 40) / 100.0f;
+      embers[i].vy = -0.18f - random(0, 25) / 100.0f;
+      embers[i].life = 0.55f + random(0, 45) / 100.0f;
       embers[i].active = true;
       return;
     }
@@ -147,8 +131,8 @@ void spawnEmber() {
 
 void triggerLightning() {
   flashPhase = 1;
-  flashIntensity = 180 + random(0, 50);
-  lightningTimer = 160 + random(0, 200);
+  flashIntensity = 170 + random(0, 60);
+  lightningTimer = 140 + random(0, 220);
 }
 
 void triggerFastLEDImpact() {
@@ -162,7 +146,6 @@ void launchNextTracer() {
     stateTimer = millis();
     return;
   }
-
   tracerTargetX = LETTER_X[currentLetter] + 3;
   tracerTargetY = LETTER_Y + 4;
 
@@ -176,9 +159,8 @@ void launchNextTracer() {
 
   float dx = tracerTargetX - tracerX;
   float dy = tracerTargetY - tracerY;
-  float dist = sqrt(dx * dx + dy * dy);
+  float dist = sqrtf(dx*dx + dy*dy);
   float speed = 5.5f;
-
   tracerVX = (dx / dist) * speed;
   tracerVY = (dy / dist) * speed;
   state = TRACER_IN;
@@ -194,6 +176,7 @@ uint16_t sparkColor(float life) {
 
 void setup() {
   Serial.begin(115200);
+  delay(200);
   randomSeed(analogRead(1));
 
   HUB75_I2S_CFG::i2s_pins _pins = {
@@ -222,105 +205,94 @@ void setup() {
 }
 
 void loop() {
-  // ---------- Lightning state ----------
+  // Lightning
   if (lightningTimer > 0) lightningTimer--;
-  else if (flashPhase == 0 && random(0, 100) < 6) triggerLightning();
+  else if (flashPhase == 0 && random(0, 100) < 5) triggerLightning();
 
   if (flashPhase == 1) {
-    flashIntensity -= 16;
-    if (flashIntensity < 35) {
+    flashIntensity -= 18;
+    if (flashIntensity < 40) {
       flashPhase = 2;
-      flashIntensity = 70 + random(0, 40);
+      flashIntensity = 60 + random(0, 40);
     }
   } else if (flashPhase == 2) {
-    flashIntensity -= 10;
+    flashIntensity -= 9;
     if (flashIntensity <= 0) {
       flashIntensity = 0;
       flashPhase = 0;
     }
   }
 
-  // ---------- Background base + lightning tint ----------
+  // Background + lightning tint (fixed types)
   uint8_t bgR = 3, bgG = 5, bgB = 14;
   if (flashIntensity > 0) {
-    bgR = min(255, bgR + flashIntensity);
-    bgG = min(255, bgG + flashIntensity);
-    bgB = min(255, bgB + (int)(flashIntensity * 1.15f));
+    bgR = (uint8_t)min(255, (int)bgR + flashIntensity);
+    bgG = (uint8_t)min(255, (int)bgG + flashIntensity);
+    bgB = (uint8_t)min(255, (int)bgB + (int)(flashIntensity * 1.15f));
   }
   dma_display->fillScreen(dma_display->color565(bgR, bgG, bgB));
 
-  // ---------- Soft vertical rain ----------
-  if (random(0, 100) < 55) spawnRain();
-
+  // Soft rain
+  if (random(0, 100) < 50) spawnRain();
   for (int i = 0; i < MAX_RAIN; i++) {
     if (!rain[i].active) continue;
     rain[i].y += rain[i].speed;
-
-    if (rain[i].y > PANEL_RES_Y + 4) {
+    if (rain[i].y > PANEL_RES_Y + 5) {
       rain[i].active = false;
       continue;
     }
-
     int px = (int)rain[i].x;
     for (int t = 0; t < rain[i].len; t++) {
       int ty = (int)rain[i].y - t;
       if (ty < 0 || ty >= PANEL_RES_Y) continue;
-      uint8_t bri = 110 - t * 28;
+      uint8_t bri = 100 - t * 25;
       dma_display->drawPixel(px, ty, dma_display->color565(bri/5, bri/3, bri));
     }
   }
 
-  // ---------- Floating distant embers ----------
-  if (random(0, 100) < 12) spawnEmber();
-
+  // Floating embers
+  if (random(0, 100) < 10) spawnEmber();
   for (int i = 0; i < MAX_EMBERS; i++) {
     if (!embers[i].active) continue;
     embers[i].x += embers[i].vx;
     embers[i].y += embers[i].vy;
-    embers[i].life -= 0.008f;
-
-    if (embers[i].life <= 0 || embers[i].y < -2 || embers[i].x < -2 || embers[i].x > PANEL_RES_X + 2) {
+    embers[i].life -= 0.0075f;
+    if (embers[i].life <= 0 || embers[i].y < -3 || embers[i].x < -3 || embers[i].x > PANEL_RES_X + 3) {
       embers[i].active = false;
       continue;
     }
-
-    uint8_t b = (uint8_t)(embers[i].life * 180);
-    dma_display->drawPixel((int)embers[i].x, (int)embers[i].y,
-                           dma_display->color565(b, b/3, b/8));
+    uint8_t b = (uint8_t)(embers[i].life * 170);
+    dma_display->drawPixel((int)embers[i].x, (int)embers[i].y, dma_display->color565(b, b/3, b/8));
   }
 
-  // ---------- FastLED ambient fade ----------
-  fadeToBlackBy(stripLeds, NUM_STRIP, 35);
-  fadeToBlackBy(matrixChain, NUM_CHAIN2, 35);
+  // FastLED fade
+  fadeToBlackBy(stripLeds, NUM_STRIP, 32);
+  fadeToBlackBy(matrixChain, NUM_CHAIN2, 32);
 
-  // ---------- STATE MACHINE ----------
+  // State machine
   if (state == TRACER_IN) {
     for (int t = 0; t < 4; t++) {
       int tx = (int)(tracerX - tracerVX * (t * 0.35f));
       int ty = (int)(tracerY - tracerVY * (t * 0.35f));
-      uint8_t br = 255 - t * 60;
+      uint8_t br = 255 - t * 55;
       if (tx >= 0 && tx < 64 && ty >= 0 && ty < 32) {
-        dma_display->drawPixelRGB888(tx, ty, br, br * 0.85, br * 0.4);
+        dma_display->drawPixelRGB888(tx, ty, br, (uint8_t)(br * 0.85f), (uint8_t)(br * 0.4f));
       }
     }
-
     tracerX += tracerVX;
     tracerY += tracerVY;
 
-    float dist = sqrt(pow(tracerTargetX - tracerX, 2) + pow(tracerTargetY - tracerY, 2));
+    float dist = sqrtf(powf(tracerTargetX - tracerX, 2) + powf(tracerTargetY - tracerY, 2));
     if (dist < 4.0f) {
       letterVisible[currentLetter] = true;
       letterRecoilY[currentLetter] = -3;
       flashFrames = 2;
-
       ringX = tracerTargetX;
       ringY = tracerTargetY;
       ringRadius = 1.0f;
       ringActive = true;
-
       spawnDebris(tracerTargetX, tracerTargetY, 28);
       triggerFastLEDImpact();
-
       currentLetter++;
       state = LETTER_LOCKED;
       stateTimer = millis();
@@ -330,25 +302,26 @@ void loop() {
     if (millis() - stateTimer > 380) launchNextTracer();
   }
   else if (state == HOLD_WORD) {
-    if (millis() - stateTimer > 3000) {
+    if (millis() - stateTimer > 3200) {
       for (int i = 0; i < NUM_LETTERS; i++) letterVisible[i] = false;
       currentLetter = 0;
       launchNextTracer();
     }
   }
 
-  // ---------- Shockwave ring ----------
+  // Shockwave
   if (ringActive) {
-    uint8_t fade = (uint8_t)max(0, 255 - (int)(ringRadius * 28));
+    int fade = 255 - (int)(ringRadius * 26);
+    if (fade < 0) fade = 0;
     dma_display->drawCircle((int)ringX, (int)ringY, (int)ringRadius,
-                            dma_display->color565(fade, fade * 0.7, fade * 0.2));
-    ringRadius += 1.4f;
-    if (ringRadius > 10.0f) ringActive = false;
+      dma_display->color565(fade, (int)(fade * 0.7f), (int)(fade * 0.2f)));
+    ringRadius += 1.35f;
+    if (ringRadius > 11.0f) ringActive = false;
   }
 
-  // ---------- Letters + sheen ----------
+  // Letters + sheen
   if (state == HOLD_WORD) {
-    sheenPos += 1.6f;
+    sheenPos += 1.55f;
     if (sheenPos > 80.0f) sheenPos = -12.0f;
   } else {
     sheenPos = -12.0f;
@@ -356,83 +329,75 @@ void loop() {
 
   dma_display->setTextSize(1);
   for (int i = 0; i < NUM_LETTERS; i++) {
-    if (letterVisible[i]) {
-      if (letterRecoilY[i] < 0) letterRecoilY[i]++;
+    if (!letterVisible[i]) continue;
+    if (letterRecoilY[i] < 0) letterRecoilY[i]++;
 
-      int x = LETTER_X[i];
-      int y = LETTER_Y + letterRecoilY[i];
+    int x = LETTER_X[i];
+    int y = LETTER_Y + letterRecoilY[i];
 
-      if (i == currentLetter - 1 && flashFrames > 0) {
-        dma_display->setCursor(x, y);
-        dma_display->setTextColor(dma_display->color565(255, 255, 255));
-        dma_display->print(WORD[i]);
-      }
-      else if (LETTER_STYLE == 0) {
-        // Polished Gold Bar
-        dma_display->setCursor(x + 1, y + 1);
-        dma_display->setTextColor(dma_display->color565(90, 45, 0));
-        dma_display->print(WORD[i]);
+    if (i == currentLetter - 1 && flashFrames > 0) {
+      dma_display->setCursor(x, y);
+      dma_display->setTextColor(dma_display->color565(255, 255, 255));
+      dma_display->print(WORD[i]);
+      continue;
+    }
 
-        float distFromSheen = fabs((float)(x + 2) - sheenPos);
-        uint16_t faceColor;
-        if (state == HOLD_WORD && distFromSheen < 5.0f)
-          faceColor = dma_display->color565(255, 250, 200);
-        else if (state == HOLD_WORD && distFromSheen < 10.0f)
-          faceColor = dma_display->color565(255, 220, 75);
-        else
-          faceColor = dma_display->color565(245, 175, 20);
+    if (LETTER_STYLE == 0) {
+      // Gold
+      dma_display->setCursor(x + 1, y + 1);
+      dma_display->setTextColor(dma_display->color565(90, 45, 0));
+      dma_display->print(WORD[i]);
 
-        // Extra brightness during lightning
-        if (flashIntensity > 40) {
-          faceColor = dma_display->color565(255, 240, 180);
-        }
+      float d = fabsf((float)(x + 2) - sheenPos);
+      uint16_t face;
+      if (state == HOLD_WORD && d < 5.0f) face = dma_display->color565(255, 250, 200);
+      else if (state == HOLD_WORD && d < 10.0f) face = dma_display->color565(255, 220, 75);
+      else face = dma_display->color565(245, 175, 20);
 
-        dma_display->setCursor(x, y);
-        dma_display->setTextColor(faceColor);
-        dma_display->print(WORD[i]);
-      }
-      else {
-        // Neon Green
-        dma_display->setCursor(x + 1, y + 1);
-        dma_display->setTextColor(dma_display->color565(0, 75, 25));
-        dma_display->print(WORD[i]);
+      if (flashIntensity > 50) face = dma_display->color565(255, 240, 180);
 
-        float distFromSheen = fabs((float)(x + 2) - sheenPos);
-        uint16_t faceColor = (state == HOLD_WORD && distFromSheen < 6.0f)
-          ? dma_display->color565(180, 255, 200)
-          : dma_display->color565(30, 255, 45);
+      dma_display->setCursor(x, y);
+      dma_display->setTextColor(face);
+      dma_display->print(WORD[i]);
+    } else {
+      // Neon
+      dma_display->setCursor(x + 1, y + 1);
+      dma_display->setTextColor(dma_display->color565(0, 70, 25));
+      dma_display->print(WORD[i]);
 
-        dma_display->setCursor(x, y);
-        dma_display->setTextColor(faceColor);
-        dma_display->print(WORD[i]);
-      }
+      float d = fabsf((float)(x + 2) - sheenPos);
+      uint16_t face = (state == HOLD_WORD && d < 6.0f)
+        ? dma_display->color565(180, 255, 200)
+        : dma_display->color565(30, 255, 45);
+
+      dma_display->setCursor(x, y);
+      dma_display->setTextColor(face);
+      dma_display->print(WORD[i]);
     }
   }
 
-  // ---------- Impact debris ----------
+  // Debris
   for (int i = 0; i < MAX_PARTICLES; i++) {
-    if (particles[i].active) {
-      particles[i].x += particles[i].vx;
-      particles[i].y += particles[i].vy;
-      particles[i].vy += 0.14f;
-      particles[i].life -= particles[i].decay;
+    if (!particles[i].active) continue;
+    particles[i].x += particles[i].vx;
+    particles[i].y += particles[i].vy;
+    particles[i].vy += 0.14f;
+    particles[i].life -= particles[i].decay;
 
-      if (particles[i].y >= 31.0f) {
-        particles[i].y = 31.0f;
-        particles[i].vy *= -0.45f;
-        particles[i].vx *= 0.80f;
-      }
+    if (particles[i].y >= 31.0f) {
+      particles[i].y = 31.0f;
+      particles[i].vy *= -0.42f;
+      particles[i].vx *= 0.78f;
+    }
 
-      if (particles[i].life <= 0.0f || particles[i].x < 0 || particles[i].x >= 64) {
-        particles[i].active = false;
-      } else {
-        dma_display->drawPixel((int)particles[i].x, (int)particles[i].y, sparkColor(particles[i].life));
-      }
+    if (particles[i].life <= 0.0f || particles[i].x < -2 || particles[i].x > 65) {
+      particles[i].active = false;
+    } else {
+      dma_display->drawPixel((int)particles[i].x, (int)particles[i].y, sparkColor(particles[i].life));
     }
   }
 
   if (flashFrames > 0) flashFrames--;
-
   FastLED.show();
   delay(22);
 }
