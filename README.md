@@ -1,46 +1,38 @@
 # scheid-snow-matrix
 
-ESP32-S3 + 16×16 WS2812 matrix effect: a 3D-style **SCHEID** with falling + accumulating snow.
+Cool LED matrix effects featuring the word **SCHEID**.
 
-Built with [FastLED](https://fastled.io/). Matrix is wired **vertically parallel** (column-major progressive).
+## Sketches
 
-## Hardware
+### 1. `scheid_snow.ino` (original)
+- 16×16 WS2812 matrix
+- 3D-style SCHEID with falling + accumulating snow
+- FastLED
 
-- ESP32-S3 dev board (onboard regulator)
-- 16×16 WS2812 / NeoPixel matrix
-- 5 V 10 A PSU (power the matrix directly from the supply, not through the ESP32)
-- Level shifter recommended for the data line (3.3 V → 5 V)
+### 2. `scheid_impact_tracer.ino` (new)
+- **64×32 P2.5 HUB75** panel on Waveshare ESP32-S3-RGB-Matrix
+- High-impact cinematic version:
+  - Tracers shoot in from the sides and lock each letter one-by-one
+  - Impact flash + expanding shockwave ring
+  - Hot spark debris particles with gravity + bounce
+  - Letter recoil on hit
+  - Optional FastLED sync (strip + secondary matrices) for muzzle-flash style bursts
 
-## Wiring notes
+## Hardware (HUB75 version)
 
-- 5 V + GND from PSU → matrix (inject power at both ends if possible)
-- Same 5 V + GND → ESP32-S3 5 V / GND pins
-- Data: ESP32 GPIO → level shifter → matrix DIN
-- Common ground everywhere
+- Waveshare **ESP32-S3-RGB-Matrix** controller
+- 64×32 P2.5 HUB75 panel
+- Mean Well LRS-100-5 (or similar 5 V high-current supply) powering the panel directly
 
-Default data pin in the sketch: **GPIO 4**
+### Board settings (Arduino IDE)
+- Board: `ESP32S3 Dev Module` (or Waveshare ESP32-S3-RGB-Matrix if listed)
+- USB CDC On Boot: **Enabled**
+- Flash Size: **32MB**
+- PSRAM: **OPI PSRAM**
+- CPU: 240 MHz
 
-## Mapping
-
-```cpp
-uint16_t XY(uint8_t x, uint8_t y) {
-  return x * HEIGHT + y;   // vertically parallel, bottom-left origin
-}
-```
-
-If the image is upside-down, swap to:
-```cpp
-return x * HEIGHT + (HEIGHT - 1 - y);
-```
-
-## Usage
-
-1. Install FastLED in Arduino IDE / PlatformIO
-2. Open `scheid_snow.ino`
-3. Select your ESP32-S3 board + port
-4. Upload
-
-Snowflakes fall, land on the letters, and pile up. The word is redrawn every frame so the 3D shading stays clean.
+### Library required
+**ESP32 HUB75 LED MATRIX PANEL DMA Display** (mrcodetastic)
 
 ## License
 
